@@ -9,6 +9,7 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 
 public class FileManager {
 
@@ -42,12 +43,12 @@ public class FileManager {
 
     public void encryptFile(String sourcePath, String resultPath, Cipher cipher, int key)
             throws CipherException {
-        processFile(sourcePath, resultPath, cipher, key, true);
+        processFile(sourcePath, resultPath, cipher, key, false);
     }
 
     public void decryptFile(String sourcePath, String resultPath, Cipher cipher, int key)
             throws CipherException {
-        processFile(sourcePath, resultPath, cipher, key, false);
+        processFile(sourcePath, resultPath, cipher, key, true);
     }
 
     private void processFile(String sourcePath, String resultPath, Cipher cipher,
@@ -59,7 +60,7 @@ public class FileManager {
         if (Files.exists(result)) {
             throw new CipherException("Результат нельзя записать в исходный файл: " + result);
         }
-
+        Path temp = result.resolveSibling(result.getFileName() + ".tmp");
         try {
             Path parent = result.getParent();
             if (parent != null && !Files.exists(parent)) {
@@ -67,7 +68,7 @@ public class FileManager {
             }
 
             try (BufferedReader reader = Files.newBufferedReader(source, StandardCharsets.UTF_8);
-                 BufferedWriter writer = Files.newBufferedWriter(result, StandardCharsets.UTF_8)) {
+                 BufferedWriter writer = Files.newBufferedWriter(temp, StandardCharsets.UTF_8)) {
 
                 char[] buffer = new char[BLOCK_SIZE];
                 int read;
@@ -79,10 +80,15 @@ public class FileManager {
                     writer.write(processed);
                 }
             }
+            Files.move(temp, result, StandardCopyOption.REPLACE_EXISTING);
         } catch (IOException e) {
             throw new CipherException("Не удалось обработать файл: " + source, e);
+        } finally {
+            try {
+                Files.deleteIfExists(temp);
+            } catch (IOException ignored) {
+            }
         }
     }
-
 }
 
